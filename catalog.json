@@ -1,0 +1,18 @@
+{
+  "manifestVersion": 1,
+  "updatedAt": "2026-12-19T04:20:44.170Z",
+  "apps": {
+    "study-timer": {
+      "id": "study-timer",
+      "name": "Study Timer",
+      "description": "Focused countdown timer with 15/25/45m presets, custom duration, Web Audio bell, and daily session tracking.",
+      "version": "1.0.0",
+      "category": "Productivity",
+      "icon": "⏱️",
+      "file": "apps/study-timer/index.html",
+      "sha256": "a573637528dd18dc288e4e9bfdbcb896746582cef97510d615832df8566b5fb6",
+      "sizeBytes": 17565,
+      "permissions": []
+    }
+  }
+}

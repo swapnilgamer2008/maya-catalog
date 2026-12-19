@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Study Timer</title>
+<style>
+  .timer-card {
+    padding: 28px 24px;
+    text-align: center;
+  }
+  .presets {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    max-width: 440px;
+    margin: 0 auto 14px;
+  }
+  .preset-btn {
+    width: 100%;
+    justify-content: center;
+    padding: 10px 12px;
+  }
+  .custom-row {
+    justify-content: center;
+    margin-bottom: 22px;
+  }
+  .custom-input {
+    width: 88px;
+    text-align: center;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .countdown-wrap {
+    margin: 12px auto 22px;
+    max-width: 520px;
+    padding: 28px 18px;
+  }
+  .countdown {
+    font-size: clamp(56px, 14vw, 84px);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--maya-text);
+  }
+  .status-line {
+    margin-top: 10px;
+    font-size: 13px;
+  }
+  .progress-track {
+    width: 100%;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 16px;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, var(--maya-accent), var(--maya-accent-2));
+    transition: width 0.2s linear;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    max-width: 440px;
+    margin: 0 auto;
+  }
+  .controls .m-btn {
+    padding: 12px 10px;
+    font-size: 14px;
+  }
+
+  /* Full-screen alert flash & Time's up overlay */
+  .alert-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 18px;
+    background: rgba(11, 11, 20, 0.94);
+    padding: 24px;
+    text-align: center;
+  }
+  .alert-overlay.visible { display: flex; }
+  .alert-overlay.flashing {
+    animation: whitePurpleFlash 0.5s steps(2, end) 6;
+  }
+  @keyframes whitePurpleFlash {
+    0%   { background-color: #ffffff; }
+    50%  { background-color: #8b5cf6; }
+    100% { background-color: #ffffff; }
+  }
+  .alert-box {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    border-color: var(--maya-accent-2);
+    border-width: 2px;
+    padding: 32px 36px;
+    max-width: 360px;
+    width: 100%;
+  }
+  .alert-box.visible { display: flex; }
+  .alert-heading {
+    font-size: 32px;
+    font-weight: 800;
+    color: var(--maya-text);
+    letter-spacing: -0.02em;
+  }
+  .alert-sub {
+    font-size: 14px;
+    color: var(--maya-accent-2);
+  }
+</style>
+</head>
+<body>
+  <main class="m-container">
+    <header class="m-header">
+      <div>
+        <h1 class="m-title">⏱️ Study Timer</h1>
+        <p class="m-muted" style="margin: 4px 0 0; font-size: 13px;">Stay in deep focus with presets, a Web Audio bell, and daily session tracking.</p>
+      </div>
+      <div class="m-row">
+        <span class="m-badge" id="sessionsBadge">Today: 0 sessions</span>
+      </div>
+    </header>
+
+    <section class="m-grid" aria-label="Study session statistics">
+      <div class="m-card">
+        <div class="m-stat-label">Sessions Today</div>
+        <div class="m-stat-value" id="statSessions">0</div>
+      </div>
+      <div class="m-card">
+        <div class="m-stat-label">Selected Duration</div>
+        <div class="m-stat-value" id="statDuration">25 min</div>
+      </div>
+      <div class="m-card">
+        <div class="m-stat-label">Focus Time Today</div>
+        <div class="m-stat-value" id="statFocusMins">0 min</div>
+      </div>
+    </section>
+
+    <section class="m-card timer-card">
+      <div class="presets">
+        <button type="button" class="m-chip preset-btn" data-min="15">15 min</button>
+        <button type="button" class="m-chip preset-btn active" data-min="25">25 min</button>
+        <button type="button" class="m-chip preset-btn" data-min="45">45 min</button>
+      </div>
+
+      <div class="m-row custom-row">
+        <label for="customMinutes" class="m-muted" style="margin: 0; font-size: 12px;">Custom (min):</label>
+        <input id="customMinutes" class="m-input custom-input" type="number" min="1" max="180" step="1" value="25" />
+        <button type="button" id="applyCustomBtn" class="m-btn">Set</button>
+      </div>
+
+      <div class="m-card-subtle countdown-wrap">
+        <div class="countdown" id="countdownDisplay">25:00</div>
+        <div class="status-line m-muted" id="statusText">Ready to focus</div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button type="button" id="startBtn" class="m-btn m-btn-primary">Start</button>
+        <button type="button" id="pauseBtn" class="m-btn" disabled>Pause</button>
+        <button type="button" id="resetBtn" class="m-btn m-btn-danger">Reset</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="alert-overlay" id="alertOverlay" role="dialog" aria-modal="true" aria-label="Timer finished">
+    <div class="m-card alert-box" id="alertBox">
+      <div class="alert-heading">Time's up!</div>
+      <div class="alert-sub" id="alertSub">Great focus session.</div>
+      <button type="button" id="dismissBtn" class="m-btn m-btn-primary" style="margin-top: 6px; padding: 12px 28px;">Dismiss</button>
+    </div>
+  </div>
+
+<script>
+(function() {
+  var countdownEl = document.getElementById('countdownDisplay');
+  var statusEl = document.getElementById('statusText');
+  var progressEl = document.getElementById('progressFill');
+  var sessionsEl = document.getElementById('sessionsBadge');
+  var statSessionsEl = document.getElementById('statSessions');
+  var statDurationEl = document.getElementById('statDuration');
+  var statFocusMinsEl = document.getElementById('statFocusMins');
+  var customInput = document.getElementById('customMinutes');
+  var applyCustomBtn = document.getElementById('applyCustomBtn');
+  var startBtn = document.getElementById('startBtn');
+  var pauseBtn = document.getElementById('pauseBtn');
+  var resetBtn = document.getElementById('resetBtn');
+  var alertOverlay = document.getElementById('alertOverlay');
+  var alertBox = document.getElementById('alertBox');
+  var alertSub = document.getElementById('alertSub');
+  var dismissBtn = document.getElementById('dismissBtn');
+  var presetButtons = Array.prototype.slice.call(document.querySelectorAll('.preset-btn'));
+
+  var selectedMinutes = 25;
+  var totalMs = selectedMinutes * 60 * 1000;
+  var remainingMs = totalMs;
+  var endTime = null;
+  var tickInterval = null;
+  var flashTimer = null;
+  var isRunning = false;
+  var sessionsToday = 0;
+  var audioCtx = null;
+
+  function getTodayKey() {
+    var d = new Date();
+    var y = d.getFullYear();
+    var m = String(d.getMonth() + 1).padStart(2, '0');
+    var day = String(d.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+
+  function formatMs(ms) {
+    var totalSeconds = Math.ceil(Math.max(0, ms) / 1000);
+    var mins = Math.floor(totalSeconds / 60);
+    var secs = totalSeconds % 60;
+    return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+  }
+
+  function updateSessionsUi() {
+    sessionsEl.textContent = 'Today: ' + sessionsToday + (sessionsToday === 1 ? ' session' : ' sessions');
+    if (statSessionsEl) statSessionsEl.textContent = String(sessionsToday);
+    if (statDurationEl) statDurationEl.textContent = selectedMinutes + ' min';
+    if (statFocusMinsEl) statFocusMinsEl.textContent = (sessionsToday * selectedMinutes) + ' min';
+  }
+
+  function updatePresetHighlight() {
+    presetButtons.forEach(function(btn) {
+      var val = Number(btn.getAttribute('data-min'));
+      btn.classList.toggle('active', val === selectedMinutes);
+    });
+  }
+
+  function renderTimer() {
+    countdownEl.textContent = formatMs(remainingMs);
+    var ratio = totalMs > 0 ? Math.max(0, Math.min(1, remainingMs / totalMs)) : 0;
+    progressEl.style.width = (ratio * 100).toFixed(2) + '%';
+    startBtn.disabled = isRunning;
+    pauseBtn.disabled = !isRunning;
+    if (statDurationEl) statDurationEl.textContent = selectedMinutes + ' min';
+  }
+
+  function saveLastMinutes(mins) {
+    if (!window.mayaStorage) return;
+    window.mayaStorage.set('lastMinutes', String(mins)).catch(function() {});
+  }
+
+  function saveSessionsToday(count) {
+    if (!window.mayaStorage) return;
+    var today = getTodayKey();
+    window.mayaStorage.set('sessionsDate', today).catch(function() {});
+    window.mayaStorage.set('sessionsToday', String(count)).catch(function() {});
+  }
+
+  function saveTimerState(running, endTs, remMs, totMs) {
+    if (!window.mayaStorage) return;
+    window.mayaStorage.set('timerRunning', running ? 'true' : 'false').catch(function() {});
+    window.mayaStorage.set('timerEndTime', endTs ? String(endTs) : '').catch(function() {});
+    window.mayaStorage.set('timerRemainingMs', remMs != null ? String(Math.max(0, Math.round(remMs))) : '').catch(function() {});
+    window.mayaStorage.set('timerTotalMs', totMs != null ? String(Math.max(0, Math.round(totMs))) : '').catch(function() {});
+  }
+
+  function setDurationMinutes(mins, persist) {
+    var parsed = Math.max(1, Math.min(180, Math.round(Number(mins) || 25)));
+    selectedMinutes = parsed;
+    customInput.value = String(parsed);
+    stopTick();
+    isRunning = false;
+    endTime = null;
+    totalMs = parsed * 60 * 1000;
+    remainingMs = totalMs;
+    statusEl.textContent = 'Ready for ' + parsed + ' min';
+    updatePresetHighlight();
+    renderTimer();
+    if (persist) {
+      saveLastMinutes(parsed);
+      saveTimerState(false, null, null, null);
+    }
+  }
+
+  function ensureAudioContext() {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function playBellThreeTimes() {
+    var ctx = ensureAudioContext();
+    if (!ctx) return;
+    var now = ctx.currentTime;
+    for (var i = 0; i < 3; i++) {
+      var startAt = now + i * 0.85;
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, startAt);
+      gain.gain.setValueAtTime(0.0001, startAt);
+      gain.gain.linearRampToValueAtTime(0.45, startAt + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0008, startAt + 0.72);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(startAt);
+      osc.stop(startAt + 0.75);
+    }
+  }
+
+  function stopTick() {
+    if (tickInterval !== null) {
+      clearInterval(tickInterval);
+      tickInterval = null;
+    }
+  }
+
+  function showTimesUpSilent() {
+    stopTick();
+    isRunning = false;
+    endTime = null;
+    remainingMs = 0;
+    statusEl.textContent = "Time's up!";
+    renderTimer();
+    saveTimerState(false, null, null, null);
+
+    alertOverlay.classList.remove('flashing');
+    alertSub.textContent = 'Completed ' + selectedMinutes + ' min · Today: ' + sessionsToday + (sessionsToday === 1 ? ' session' : ' sessions');
+    alertOverlay.classList.add('visible');
+    alertBox.classList.add('visible');
+  }
+
+  function triggerTimerComplete() {
+    stopTick();
+    isRunning = false;
+    endTime = null;
+    remainingMs = 0;
+    statusEl.textContent = "Time's up!";
+    renderTimer();
+    saveTimerState(false, null, null, null);
+
+    sessionsToday += 1;
+    updateSessionsUi();
+    saveSessionsToday(sessionsToday);
+
+    playBellThreeTimes();
+
+    if (typeof window.mayaNotify === 'function') {
+      window.mayaNotify({
+        title: "Time's up!",
+        body: 'Your study session is finished.'
+      });
+    }
+
+    // Flash full screen white and purple for 3 seconds, then show "Time's up!" + Dismiss
+    alertBox.classList.remove('visible');
+    alertOverlay.classList.remove('flashing');
+    void alertOverlay.offsetWidth;
+    alertOverlay.classList.add('visible', 'flashing');
+
+    if (flashTimer !== null) clearTimeout(flashTimer);
+    flashTimer = setTimeout(function() {
+      alertOverlay.classList.remove('flashing');
+      alertSub.textContent = 'Completed ' + selectedMinutes + ' min · Today: ' + sessionsToday + (sessionsToday === 1 ? ' session' : ' sessions');
+      alertBox.classList.add('visible');
+    }, 3000);
+  }
+
+  function tick() {
+    if (!isRunning || endTime === null) return;
+    remainingMs = Math.max(0, endTime - Date.now());
+    renderTimer();
+    if (remainingMs <= 0) {
+      triggerTimerComplete();
+    }
+  }
+
+  function handleStart() {
+    // Must be triggered by user click so Web Audio API is unlocked
+    ensureAudioContext();
+    if (isRunning) return;
+    if (remainingMs <= 0) {
+      totalMs = selectedMinutes * 60 * 1000;
+      remainingMs = totalMs;
+    }
+    saveLastMinutes(selectedMinutes);
+    isRunning = true;
+    endTime = Date.now() + remainingMs;
+    saveTimerState(true, endTime, remainingMs, totalMs);
+    statusEl.textContent = 'Focusing...';
+    renderTimer();
+    stopTick();
+    tickInterval = setInterval(tick, 500);
+  }
+
+  function handlePause() {
+    if (!isRunning) return;
+    remainingMs = Math.max(0, endTime - Date.now());
+    isRunning = false;
+    endTime = null;
+    stopTick();
+    saveTimerState(false, null, remainingMs, totalMs);
+    statusEl.textContent = 'Paused';
+    renderTimer();
+  }
+
+  function handleReset() {
+    stopTick();
+    isRunning = false;
+    endTime = null;
+    totalMs = selectedMinutes * 60 * 1000;
+    remainingMs = totalMs;
+    saveTimerState(false, null, null, null);
+    statusEl.textContent = 'Ready to focus';
+    renderTimer();
+  }
+
+  function handleDismiss() {
+    if (flashTimer !== null) {
+      clearTimeout(flashTimer);
+      flashTimer = null;
+    }
+    alertOverlay.classList.remove('visible', 'flashing');
+    alertBox.classList.remove('visible');
+    handleReset();
+  }
+
+  presetButtons.forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var mins = Number(btn.getAttribute('data-min'));
+      setDurationMinutes(mins, true);
+    });
+  });
+
+  applyCustomBtn.addEventListener('click', function() {
+    setDurationMinutes(customInput.value, true);
+  });
+
+  customInput.addEventListener('input', function() {
+    if (isRunning) return;
+    var val = Number(customInput.value);
+    if (val >= 1 && val <= 180) {
+      selectedMinutes = Math.round(val);
+      totalMs = selectedMinutes * 60 * 1000;
+      remainingMs = totalMs;
+      statusEl.textContent = 'Ready for ' + selectedMinutes + ' min';
+      updatePresetHighlight();
+      renderTimer();
+    }
+  });
+
+  customInput.addEventListener('change', function() {
+    if (!isRunning) {
+      setDurationMinutes(customInput.value, true);
+    }
+  });
+
+  customInput.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      setDurationMinutes(customInput.value, true);
+    }
+  });
+
+  startBtn.addEventListener('click', handleStart);
+  pauseBtn.addEventListener('click', handlePause);
+  resetBtn.addEventListener('click', handleReset);
+  dismissBtn.addEventListener('click', handleDismiss);
+
+  document.addEventListener('visibilitychange', function() {
+    if (isRunning) tick();
+  });
+
+  // Load saved duration, today's session count, and survive-restart timer state via async window.mayaStorage
+  (async function hydrate() {
+    if (!window.mayaStorage) return;
+    try {
+      var savedMin = await window.mayaStorage.get('lastMinutes');
+      if (savedMin && !isNaN(Number(savedMin))) {
+        setDurationMinutes(Number(savedMin), false);
+      }
+      var savedDate = await window.mayaStorage.get('sessionsDate');
+      var savedCount = await window.mayaStorage.get('sessionsToday');
+      if (savedDate === getTodayKey() && savedCount && !isNaN(Number(savedCount))) {
+        sessionsToday = Math.max(0, parseInt(savedCount, 10));
+      } else {
+        sessionsToday = 0;
+      }
+      updateSessionsUi();
+
+      var savedRunning = await window.mayaStorage.get('timerRunning');
+      var savedEndStr = await window.mayaStorage.get('timerEndTime');
+      var savedRemStr = await window.mayaStorage.get('timerRemainingMs');
+      var savedTotStr = await window.mayaStorage.get('timerTotalMs');
+
+      var savedTot = savedTotStr ? Number(savedTotStr) : 0;
+      if (savedTot > 0 && !isNaN(savedTot)) {
+        totalMs = savedTot;
+      }
+
+      if (savedRunning === 'true' && savedEndStr) {
+        var savedEnd = Number(savedEndStr);
+        if (!isNaN(savedEnd) && savedEnd > 0) {
+          var left = savedEnd - Date.now();
+          if (left <= 0) {
+            sessionsToday += 1;
+            updateSessionsUi();
+            saveSessionsToday(sessionsToday);
+            showTimesUpSilent();
+          } else {
+            remainingMs = left;
+            endTime = savedEnd;
+            isRunning = true;
+            statusEl.textContent = 'Focusing...';
+            renderTimer();
+            stopTick();
+            tickInterval = setInterval(tick, 500);
+          }
+        }
+      } else if (savedRunning === 'false' && savedRemStr) {
+        var savedRem = Number(savedRemStr);
+        if (!isNaN(savedRem) && savedRem > 0 && savedRem < totalMs) {
+          remainingMs = savedRem;
+          statusEl.textContent = 'Paused';
+          renderTimer();
+        }
+      }
+    } catch (e) {
+      // Ignore storage load failures
+    }
+  })();
+
+  renderTimer();
+  updateSessionsUi();
+})();
+</script>
+</body>
+</html>
